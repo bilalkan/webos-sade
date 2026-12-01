@@ -42,6 +42,7 @@ node -e "new Function(require('fs').readFileSync('$D/servis/service.js','utf8'))
 scp -P 22 "${OPT[@]}" "$D/servis/service.js" "$TMP/servis-ayar.json" \
     "$D/servis/autostart.sh" "$D/servis/ram-izle.sh" \
     "$D/servis/onplan-ayristirici.js" "$D/servis/tepki-mantigi.js" \
+    "$D/servis/tekrarla.js" \
     "$D/servis/acilma-karari.js" "$D/servis/homeconnect-sagligi.js" \
     "$D/servis/ekran-suresi.js" "$D/servis/kapanma.js" "$D/servis/home-bekci.sh" \
     "root@$TV_IP:/var/lib/webosbrew/sade/" >/dev/null || exit 1

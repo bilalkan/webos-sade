@@ -19,6 +19,7 @@ var EkranSuresi = require('./ekran-suresi.js');
 var acilmaliMi  = require('./acilma-karari.js');
 var HCS         = require('./homeconnect-sagligi.js');
 var Tepki       = require('./tepki-mantigi.js');
+var tekrarla    = require('./tekrarla.js');
 var kapanmaBul  = require('./kapanma.js');
 
 /* Kuruluma ozel ayarlar: servis-ayar.json (paylasilan pakette servis-kur.sh
@@ -55,6 +56,20 @@ function kayit(m) {
   try { fs.appendFileSync(LOG, s); } catch (e) {}
 }
 try { fs.writeFileSync('/tmp/sade-svc.pid', String(process.pid)); } catch (e) {}
+
+/* NABIZ (1 Aralik). 30 Kasim 23:19'da servis uyanistan birkac sn sonra
+   DONDU ve bir gun oyle kaldi: ana is parcacigi pipe_wait'te, yaninda
+   exec'e gecemeyen catallanmis bir node kopyasi futex'te. Yani child_process
+   spawn'u kilitlendi, olay dongusu tamamen durdu — HOME yakalanmadi, kopru
+   cevap vermedi, widget'lar tek tek gizlendi. Surec YASADIGI icin bekci
+   (yalnizca olu servise bakiyordu) bir sey fark etmedi.
+   Dongu donunca bu zamanlayici da durur; home-bekci.sh dosyanin 3 turdur
+   degismedigini gorunce servisi zorla kapatip yeniden baslatir.
+   /tmp RAM'de: flash'a yazma yok. */
+var NABIZ = '/tmp/sade-svc.nabiz';
+function nabizAt() { try { fs.writeFileSync(NABIZ, String(Date.now())); } catch (e) {} }
+nabizAt();
+setInterval(nabizAt, 15000);
 
 /* Duzgun kapanista HOME'u LG'ye geri ver. Sert cokmede bunu home-bekci.sh
    yakaliyor; her iki durumda da reboot zaten false'a donduruyor. */
@@ -107,8 +122,21 @@ function onPlaniIzle() {
       var karar = tepki.onPlan(nesne.appId, Date.now());
       if (karar === 'ac') {
         kayit('LG ana ekrani one geldi (HOME ya da bosalma sonrasi) -> Sade one aliniyor');
-        luna('luna://com.webos.applicationManager/launch', { id: APP },
-          function (h, c) { kayit('  tepki: ' + (h ? 'hata' : c)); });
+        /* 15 Kasim: tek atislik launch hata verince LG ekrani onde kaldi
+           (bkz. tekrarla.js). Artik LG hala ondeyse 0,5 / 1 / 2 sn sonra
+           yeniden deneniyor; hatanin ayrintisi da yaziliyor. */
+        tekrarla(
+          function (geri) { luna('luna://com.webos.applicationManager/launch', { id: APP }, geri); },
+          function () { return sonOnPlan === tepki.LG; },
+          [500, 1000, 2000], setTimeout,
+          function (tur, a) {
+            if (tur === 'tamam') kayit('  tepki' + (a.deneme > 1 ? ' (deneme ' + a.deneme + ')' : '') + ': ' + a.cikti);
+            else if (tur === 'hata') kayit('  tepki HATA (deneme ' + a.deneme + '): ' +
+              String((a.hata && a.hata.message) || a.hata).replace(/\s+/g, ' ').slice(0, 160) +
+              (a.cikti ? ' | ' + a.cikti : ''));
+            else if (tur === 'vazgecildi') kayit('  tepki: LG artik onde degil, tekrar gereksiz');
+            else kayit('  tepki: denemeler tukendi');
+          });
       } else if (karar === 'sigorta') {
         kayit('!! SIGORTA ATTI — cok sik tepki, 60 sn susuluyor');
       }

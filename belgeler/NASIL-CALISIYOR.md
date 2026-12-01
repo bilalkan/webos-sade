@@ -91,6 +91,30 @@ Gerçek bir döngü **aynı milisaniyede** tekrar ediyor; normal kullanımda
 "10 saniyede 2" eşiği normal kullanımı kesiyordu: arka arkaya 3 kez
 basınca servis susuyordu.
 
+Tepki komutunun kendisi de düşebiliyor: LG'nin ekranı açılırken TV,
+"Sade'yi öne al" komutunu birkaç milisaniye içinde geri çevirebiliyor.
+Ön plan bir daha değişmediği için yeni bir tepki de gelmiyor, ekran LG'de
+kalıyordu. Artık LG ekranı hâlâ öndeyse komut 0,5 / 1 / 2 saniye sonra
+yeniden deneniyor (`tekrarla.js`, 4 birim test).
+
+## Donan servis — nabız bekçisi
+
+Servis bir kez **ölmeden dondu** ve bir gün öyle kaldı: TV uyandıktan birkaç
+saniye sonra bir `luna-send` başlatırken Node'un alt süreç başlatması
+kilitlendi. Çatallanan kopya programı çalıştıramadan bir kilitte takıldı,
+ana süreç de onu beklerken durdu. HOME yakalanmadı, köprü cevap vermedi,
+servise bağlı widget'lar tek tek gizlendi. Süreç yaşadığı için yalnızca ölü
+servise bakan bekçi bir şey fark etmedi.
+
+Artık servis 15 saniyede bir `/tmp/sade-svc.nabiz` dosyasına yazıyor (RAM'de,
+flash'a yazma yok). `home-bekci.sh` dosya üst üste 3 tur (yaklaşık 60 sn)
+değişmediyse servisi ve alt süreçlerini `SIGKILL` ile kapatıp yeniden
+başlatıyor; `SIGTERM` işe yaramıyor, çünkü donuk servis sinyali de
+işleyemiyor. Saat farkına değil tur sayısına bakılıyor: TV uyurken bekçi de
+duruyor, uyanınca dosyanın saatlerce eski görünmesi donma sayılmıyor.
+5 dakika içinde 3. kez donarsa bekçi vazgeçip HOME'u LG'ye bırakıyor.
+Yerel test: `bash servis/test/bekci-testi.sh` (5 senaryo).
+
 ## Quick Start+ neden gerekli
 
 `quickStartMode` kapalıyken TV bekleme modundan dönerken **yeniden başlıyor**:
